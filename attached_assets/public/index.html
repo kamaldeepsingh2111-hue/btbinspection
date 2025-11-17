@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Between the Buns – Franchise Inspection</title>
+  <style>
+    :root{--brand:#c8102e;--ink:#1f2937;--muted:#6b7280;--bg:#f5f5f5;--card:#ffffff;--ok:#16a34a;--warn:#f59e0b;--bad:#dc2626}
+    *{box-sizing:border-box;font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial}
+    body{margin:0;background:var(--bg);color:var(--ink)}
+    .wrap{max-width:1100px;margin:24px auto;padding:0 16px}
+    .row{display:flex;gap:16px;flex-wrap:wrap}
+    .card{background:var(--card);border:1px solid #e5e7eb;border-radius:16px;box-shadow:0 1px 2px rgba(0,0,0,.04);padding:16px}
+    .card h2{margin:0 0 8px 0;font-size:18px}
+    .badge{background:var(--brand);color:#fff;border-radius:999px;padding:4px 10px;font-size:12px}
+    label.small{font-size:12px;color:var(--muted)}
+    select,input[type=date],input[type=text],input[type=email],textarea{width:100%;padding:10px;border:1px solid #e5e7eb;border-radius:10px;background:#fff}
+    textarea{min-height:80px}
+    .btn{border:1px solid #e5e7eb;background:#fff;border-radius:10px;padding:10px 14px;cursor:pointer}
+    .btn.primary{background:var(--brand);border-color:var(--brand);color:#fff}
+    .btn.secondary{background:#111827;color:#fff;border-color:#111827}
+    .grid{display:grid;gap:12px}
+    .grid-2{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .grid-3{grid-template-columns:repeat(3,minmax(0,1fr))}
+    .q{border:1px solid #e5e7eb;border-radius:14px;padding:12px}
+    .q p{margin:0 0 8px 0}
+    .pill{display:inline-block;border:1px solid #e5e7eb;border-radius:999px;padding:6px 10px;margin-right:8px;cursor:pointer}
+    .pill input{margin-right:6px}
+    .muted{color:var(--muted)}
+    .progress{height:10px;background:#e5e7eb;border-radius:999px;overflow:hidden}
+    .bar{height:100%;background:var(--ok);width:0%}
+    .tabs{display:flex;border-bottom:1px solid #e5e7eb;margin-bottom:12px}
+    .tab{padding:10px 12px;cursor:pointer;border-bottom:2px solid transparent}
+    .tab.active{border-color:var(--brand);color:var(--brand)}
+    @media (max-width:720px){.grid-2,.grid-3{grid-template-columns:1fr}}
+    @media print{.no-print{display:none}}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="row" style="align-items:center;justify-content:space-between;margin-bottom:12px">
+      <div>
+        <h1 style="margin:0 0 4px 0">Between the Buns – Franchise Inspection</h1>
+        <div class="muted" style="font-size:14px">Weighted scoring, photo proofs, CSV export, editable locations.</div>
+      </div>
+      <span class="badge">v1.2 replit</span>
+    </div>
+
+    <div class="card">
+      <h2>Inspection Details</h2>
+      <div class="grid grid-2">
+        <div>
+          <label class="small">Inspection Date</label>
+          <input type="date" id="date"/>
+        </div>
+        <div>
+          <label class="small">Location</label>
+          <select id="location"></select>
+        </div>
+        <div>
+          <label class="small">Inspector Name</label>
+          <input type="text" id="inspector" placeholder="Your name"/>
+        </div>
+        <div>
+          <label class="small">Email (for PDF copy)</label>
+          <input type="email" id="email" placeholder="name@btbrestaurants.com"/>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px">
+          <input type="checkbox" id="allowPhotos" checked />
+          <label for="allowPhotos" class="small">Allow photo uploads; required when selecting “No”</label>
+        </div>
+      </div>
+    </div>
+
+    <div class="row" style="margin-top:12px">
+      <div class="card" style="flex:1 1 260px">
+        <h2>Environment Score</h2>
+        <div class="progress"><div id="barEnv" class="bar"></div></div>
+        <div class="muted" id="textEnv" style="font-size:12px;margin-top:6px">0%</div>
+      </div>
+      <div class="card" style="flex:1 1 260px">
+        <h2>Product Score</h2>
+        <div class="progress"><div id="barProd" class="bar"></div></div>
+        <div class="muted" id="textProd" style="font-size:12px;margin-top:6px">0%</div>
+      </div>
+      <div class="card" style="flex:1 1 260px">
+        <h2>Overall Score</h2>
+        <div class="progress"><div id="barAll" class="bar"></div></div>
+        <div class="muted" id="textAll" style="font-size:12px;margin-top:6px">0%</div>
+      </div>
+    </div>
+
+    <div class="tabs no-print">
+      <div class="tab active" data-tab="env">Environment</div>
+      <div class="tab" data-tab="prod">Product</div>
+      <div class="tab" data-tab="admin">Admin</div>
+    </div>
+
+    <div id="panel-env" class="card">
+      <h2>Environment Checklist</h2>
+      <div id="envList" class="grid"></div>
+    </div>
+
+    <div id="panel-prod" class="card" style="display:none">
+      <h2>Product Checklist</h2>
+      <div id="prodList" class="grid"></div>
+    </div>
+
+    <div id="panel-admin" class="card" style="display:none">
+      <h2>Admin – Manage Locations</h2>
+      <p class="muted" style="margin-top:-6px">Add/remove locations (one per line). Saved to this browser.</p>
+      <textarea id="locationsBox" class="no-print"></textarea>
+      <div style="margin-top:8px" class="no-print">
+        <button class="btn" id="saveLocations">Save Locations</button>
+        <button class="btn" id="resetLocations">Reset to Default</button>
+      </div>
+    </div>
+
+    <div class="row no-print" style="justify-content:space-between;align-items:center;margin:14px 0 24px">
+      <div class="row" style="gap:8px">
+        <button class="btn" id="printBtn">Print / Save PDF</button>
+        <button class="btn" id="csvBtn">Export CSV</button>
+      </div>
+      <div class="row" style="gap:8px">
+        <button class="btn" id="resetBtn">Reset</button>
+        <button class="btn primary" id="submitBtn">Submit Inspection</button>
+      </div>
+    </div>
+
+    <footer class="muted" style="text-align:center;font-size:12px;margin-bottom:24px">© <span id="year"></span> Between the Buns – Internal Use Only</footer>
+  </div>
+
+<script>
+  // ---------- Config ----------
+  const DEFAULT_LOCATIONS = [
+    "Brighton (Saskatoon)","Idylwyld (Saskatoon)","Prince Albert – 2nd Ave W","Rosthern","Hudson Bay","Nipawin","Warman","Melfort","Moose Jaw","Yorkton"
+  ];
+
+  const envQuestions = [
+    { id: "env1", text: "Building exterior is clean, well-maintained; signage working.", weight: 1 },
+    { id: "env2", text: "Music is playing at an appropriate level.", weight: 0.5 },
+    { id: "env3", text: "Menu screens working; front counter is clean.", weight: 1 },
+    { id: "env4", text: "Pepsi cooler stocked with Pepsi-branded items only.", weight: 0.5 },
+    { id: "env5", text: "Floors are clean and free of debris.", weight: 1 },
+    { id: "env6", text: "Table tops/bases clean and free of debris.", weight: 1 },
+    { id: "env7", text: "Artwork clean, approved, well presented.", weight: 0.5 },
+    { id: "env8", text: "Public washrooms clean and well maintained.", weight: 1.5 },
+    { id: "env9", text: "Kitchen appears clean and organized upon entry.", weight: 1.5 },
+    { id: "env10", text: "Kitchen floors clean and free of debris.", weight: 1 },
+    { id: "env11", text: "Dry storage tidy, labeled, rotated, appropriately stocked.", weight: 1 },
+    { id: "env12", text: "Cooking equipment clean, functional, and well maintained.", weight: 1.5 },
+    { id: "env13", text: "Catch trays beneath broiler/flat top are clean and maintained.", weight: 1 },
+    { id: "env14", text: "Sinks and drains working and in good condition.", weight: 1 },
+    { id: "env15", text: "First aid kit is well stocked and accessible.", weight: 2 },
+    { id: "env16", text: "Overall maintenance & cleanliness meet BTB expectations.", weight: 1 },
+  ];
+
+  const prodQuestions = [
+    { id: "prod1", text: "Features/specials are run according to approved programs.", weight: 0.5 },
+    { id: "prod2", text: "Food is made to specifications at ALL times.", weight: 1.5 },
+    { id: "prod3", text: "Food looks appealing and well assembled.", weight: 1 },
+    { id: "prod4", text: "Portion sizes accurate per BTB specifications.", weight: 1 },
+    { id: "prod5", text: "Garbage & cardboard levels are maintained.", weight: 0.5 },
+    { id: "prod6", text: "Knives sharp, clean, stored properly.", weight: 1 },
+    { id: "prod7", text: "Products used in kitchen are BTB-approved items only.", weight: 1 },
+    { id: "prod8", text: "All ingredients come from approved suppliers.", weight: 1 },
+    { id: "prod9", text: "Line ingredients fresh and made correctly.", weight: 1.5 },
+    { id: "prod10", text: "Proper sanitation fundamentals adhered to at ALL times.", weight: 2 },
+    { id: "prod11", text: "Deep fryer oil filtered daily; clean condition.", weight: 1.5 },
+    { id: "prod12", text: "Hand soap & paper towel dispensers clean, stocked, in repair.", weight: 1.5 },
+    { id: "prod13", text: "Equipment maintains safe temperatures for storage.", weight: 2 },
+    { id: "prod14", text: "Cooler clean, organized, proper temperature.", weight: 1.5 },
+    { id: "prod15", text: "Walk-in cooler products labeled and rotated.", weight: 1 },
+    { id: "prod16", text: "Walk-in items made to specification.", weight: 1 },
+    { id: "prod17", text: "Walk-in stock levels properly managed.", weight: 1 },
+    { id: "prod18", text: "Freezer clean, organized, proper temperature.", weight: 1.5 },
+    { id: "prod19", text: "Overall food preparation meets BTB expectations.", weight: 1 },
+    { id: "prod20", text: "Overall drink preparation meets BTB expectations.", weight: 0.5 },
+  ];
+
+  // ---------- State ----------
+  const answers = {}; // id => {value, note, files}
+  const $ = (id)=>document.getElementById(id);
+
+  function today(){
+    const d = new Date();
+    return d.toISOString().slice(0,10);
+  }
+
+  function loadLocations(){
+    const saved = localStorage.getItem('btb_locations');
+    return saved ? JSON.parse(saved) : DEFAULT_LOCATIONS;
+  }
+
+  function saveLocations(list){
+    localStorage.setItem('btb_locations', JSON.stringify(list));
+  }
+
+  function renderLocations(){
+    const list = loadLocations();
+    const sel = $('location');
+    sel.innerHTML = '<option value="">Select location…</option>' + list.map(l=>`<option>${l}</option>`).join('');
+    $('locationsBox').value = list.join('\n');
+  }
+
+  function radio(name,val,checked){
+    return `<label class="pill"><input type="radio" name="${name}" value="${val}" ${checked? 'checked':''}/> ${val.toUpperCase()}</label>`;
+  }
+
+  function qBlock(q){
+    const a = answers[q.id]||{};
+    return `<div class="q" id="wrap-${q.id}">
+      <p><strong>${q.text}</strong> <span class="muted" style="font-size:12px">(w${q.weight})</span></p>
+      <div>${radio(q.id,'yes',a.value==='yes')}${radio(q.id,'no',a.value==='no')}${radio(q.id,'na',a.value==='na')}</div>
+      <div style="margin-top:8px">
+        <label class="small">Optional comment</label>
+        <textarea id="note-${q.id}">${a.note||''}</textarea>
+      </div>
+      <div style="margin-top:8px">
+        <label class="small">Upload photos (required if “No”)</label>
+        <input type="file" id="file-${q.id}" multiple />
+        <div class="muted" id="filetext-${q.id}" style="font-size:12px;margin-top:4px"></div>
+      </div>
+    </div>`;
+  }
+
+  function renderSection(containerId, questions){
+    $(containerId).innerHTML = questions.map(q=>qBlock(q)).join('');
+    questions.forEach(q=>{
+      document.querySelectorAll(`input[name="${q.id}"]`).forEach(el=>{
+        el.addEventListener('change',()=>{ setAnswer(q.id,'value',el.value); calcScores(); });
+      });
+      $(`note-${q.id}`).addEventListener('input',e=>{ setAnswer(q.id,'note',e.target.value); });
+      $(`file-${q.id}`).addEventListener('change',e=>{
+        const files = Array.from(e.target.files||[]);
+        setAnswer(q.id,'files',files);
+        $(`filetext-${q.id}`).textContent = files.length? `${files.length} file(s) selected` : '';
+      });
+    });
+  }
+
+  function setAnswer(id, field, value){
+    answers[id] = answers[id] || {value:'',note:'',files:[]};
+    answers[id][field] = value;
+  }
+
+  function score(questions){
+    let totalW=0, yesW=0;
+    questions.forEach(q=>{
+      const a = answers[q.id]?.value;
+      if(!a || a==='na') return;
+      totalW += q.weight||1;
+      if(a==='yes') yesW += q.weight||1;
+    });
+    const pct = totalW>0? Math.round((yesW/totalW)*10000)/100 : 0;
+    return pct;
+  }
+
+  function setBar(id,pct){
+    const bar = $(id); bar.style.width = pct + '%';
+    bar.style.background = pct>=85? 'var(--ok)': pct>=70? 'var(--warn)': 'var(--bad)';
+  }
+
+  function calcScores(){
+    const e = score(envQuestions);
+    const p = score(prodQuestions);
+    const all = Math.round(((e+p)/2)*100)/100;
+    setBar('barEnv',e); $('textEnv').textContent = e+"%";
+    setBar('barProd',p); $('textProd').textContent = p+"%";
+    setBar('barAll',all); $('textAll').textContent = all+"%";
+  }
+
+  function validate(){
+    if(!$('location').value) return 'Please select a location.';
+    if(!$('inspector').value) return 'Please enter inspector name.';
+    if($('allowPhotos').checked){
+      const missing = [...envQuestions,...prodQuestions].filter(q=>
+        answers[q.id]?.value==='no' && (!answers[q.id].files || answers[q.id].files.length===0)
+      ).map(q=>q.id);
+      if(missing.length) return 'Photo required for: '+missing.join(', ');
+    }
+    return '';
+  }
+
+  function toRow(){
+    const row = {
+      Date: $('date').value,
+      Location: $('location').value,
+      Inspector: $('inspector').value,
+      Email: $('email').value,
+      Score_Environment: parseFloat($('textEnv').textContent)||0,
+      Score_Product: parseFloat($('textProd').textContent)||0,
+      Score_Overall: parseFloat($('textAll').textContent)||0,
+      SubmittedAt: new Date().toISOString(),
+    };
+    [...envQuestions,...prodQuestions].forEach(q=>{
+      const a = answers[q.id]||{};
+      row[q.id] = a.value||'';
+      row[q.id+'_note'] = a.note||'';
+      row[q.id+'_photos'] = (a.files||[]).map(f=>f.name).join(' | ');
+    });
+    return row;
+  }
+
+  function toCSV(row){
+    const headers = Object.keys(row);
+    const values = headers.map(h=>JSON.stringify(row[h]??''));
+    return headers.join(',')+'\n'+values.join(',');
+  }
+
+  function resetAll(){
+    $('date').value = today();
+    $('location').value = '';
+    $('inspector').value = '';
+    $('email').value = '';
+    $('allowPhotos').checked = true;
+    Object.keys(answers).forEach(k=>delete answers[k]);
+    renderSection('envList', envQuestions);
+    renderSection('prodList', prodQuestions);
+    calcScores();
+  }
+
+  async function submit(){
+    const err = validate(); if(err){ alert(err); return; }
+    const payload = { meta: toRow(), answers };
+
+    try {
+      const resp = await fetch('/api/submit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      if (!resp.ok) throw new Error('Server error');
+      alert('Submitted to Google Sheets – check your Submissions tab.');
+    } catch (e) {
+      console.error(e);
+      alert('Submission failed. Ask admin to set the GOOGLE_APPS_SCRIPT_WEBHOOK secret.');
+    }
+  }
+
+  // ---------- Tabs ----------
+  function showTab(name){
+    ['env','prod','admin'].forEach(t=>{
+      document.querySelector('.tab[data-tab='+t+']').classList.toggle('active', t===name);
+      document.getElementById('panel-'+t).style.display = t===name? 'block':'none';
+    });
+  }
+
+  // ---------- Init ----------
+  document.addEventListener('DOMContentLoaded', ()=>{
+    document.getElementById('year').textContent = new Date().getFullYear();
+    document.getElementById('date').value = today();
+    renderLocations();
+    renderSection('envList', envQuestions);
+    renderSection('prodList', prodQuestions);
+    calcScores();
+
+    document.querySelectorAll('.tab').forEach(el=>el.addEventListener('click',()=>showTab(el.dataset.tab)));
+    document.getElementById('printBtn').onclick = ()=>window.print();
+    document.getElementById('csvBtn').onclick = ()=>{ const csv = toCSV(toRow()); const blob = new Blob([csv],{type:'text/csv'}); const url = URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download=`BTB_Inspection_${document.getElementById('location').value||'Location'}_${document.getElementById('date').value}.csv`; a.click(); URL.revokeObjectURL(url); };
+    document.getElementById('resetBtn').onclick = resetAll;
+    document.getElementById('submitBtn').onclick = submit;
+    document.getElementById('saveLocations').onclick = ()=>{ const list = document.getElementById('locationsBox').value.split(/\n+/).map(s=>s.trim()).filter(Boolean); saveLocations(Array.from(new Set(list))); renderLocations(); alert('Locations saved'); };
+    document.getElementById('resetLocations').onclick = ()=>{ saveLocations(DEFAULT_LOCATIONS); renderLocations(); };
+  });
+</script>
+</body>
+</html>

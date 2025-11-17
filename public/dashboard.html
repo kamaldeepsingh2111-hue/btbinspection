@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>BTB Inspection Dashboard</title>
+  <style>
+    :root{--brand:#c8102e;--ink:#1f2937;--muted:#6b7280;--bg:#f5f5f5;--card:#ffffff;}
+    *{box-sizing:border-box;font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial}
+    body{margin:0;padding:20px;background:var(--bg);color:var(--ink)}
+    .container{max-width:1400px;margin:0 auto}
+    .header{background:var(--brand);color:#fff;padding:20px;border-radius:12px;margin-bottom:20px}
+    .header h1{margin:0 0 5px 0;font-size:28px}
+    .header p{margin:0;opacity:0.9;font-size:14px}
+    .card{background:var(--card);border:1px solid #e5e7eb;border-radius:12px;padding:20px;margin-bottom:20px}
+    .filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:15px;margin-bottom:20px}
+    .filters label{font-size:14px;color:var(--muted);margin-bottom:5px;display:block}
+    .filters input,.filters select{width:100%;padding:10px;border:1px solid #e5e7eb;border-radius:8px;font-size:14px}
+    .btn{padding:10px 20px;border:none;border-radius:8px;cursor:pointer;font-size:14px;font-weight:500;transition:all 0.2s}
+    .btn-primary{background:var(--brand);color:#fff}
+    .btn-primary:hover{opacity:0.9}
+    .btn-secondary{background:#6b7280;color:#fff}
+    .btn-secondary:hover{opacity:0.9}
+    table{width:100%;border-collapse:collapse;background:#fff}
+    th{background:#f9fafb;padding:12px;text-align:left;font-size:13px;font-weight:600;border-bottom:2px solid #e5e7eb}
+    td{padding:12px;border-bottom:1px solid #e5e7eb;font-size:14px}
+    tr:hover{background:#f9fafb}
+    .badge{padding:4px 10px;border-radius:999px;font-size:12px;font-weight:500}
+    .badge-green{background:#d1fae5;color:#065f46}
+    .badge-yellow{background:#fef3c7;color:#92400e}
+    .badge-red{background:#fee2e2;color:#991b1b}
+    .empty{text-align:center;padding:40px;color:var(--muted)}
+    .loading{text-align:center;padding:40px}
+    .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:15px;margin-bottom:20px}
+    .stat-card{background:linear-gradient(135deg,#667eea 0%,#764ba2 100%);color:#fff;padding:20px;border-radius:12px}
+    .stat-card h3{margin:0 0 5px 0;font-size:32px;font-weight:700}
+    .stat-card p{margin:0;opacity:0.9;font-size:14px}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header" style="display:flex;align-items:center;gap:20px;justify-content:space-between">
+      <div style="display:flex;align-items:center;gap:20px">
+        <img src="/logo.png" alt="Between the Buns" style="height:70px" />
+        <div>
+          <h1 style="margin:0 0 5px 0">BTB Inspection Dashboard</h1>
+          <p style="margin:0">View and analyze franchise inspection reports</p>
+        </div>
+      </div>
+      <button onclick="logout()" style="background:#fff;color:var(--brand);border:none;padding:10px 20px;border-radius:8px;cursor:pointer;font-weight:600">Logout</button>
+    </div>
+
+    <div class="stats" id="stats">
+      <div class="stat-card">
+        <h3 id="totalCount">0</h3>
+        <p>Total Inspections</p>
+      </div>
+      <div class="stat-card" style="background:linear-gradient(135deg,#f093fb 0%,#f5576c 100%)">
+        <h3 id="avgScore">0%</h3>
+        <p>Average Score</p>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2 style="margin-top:0">Filters</h2>
+      <div class="filters">
+        <div>
+          <label>Location</label>
+          <select id="filterLocation">
+            <option value="">All Locations</option>
+          </select>
+        </div>
+        <div>
+          <label>Start Date</label>
+          <input type="date" id="filterStartDate" />
+        </div>
+        <div>
+          <label>End Date</label>
+          <input type="date" id="filterEndDate" />
+        </div>
+        <div style="display:flex;align-items:flex-end;gap:10px">
+          <button class="btn btn-primary" onclick="loadInspections()">Apply Filters</button>
+          <button class="btn btn-secondary" onclick="resetFilters()">Reset</button>
+          <button class="btn btn-secondary" onclick="exportCSV()">Export CSV</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div id="loadingState" class="loading" style="display:none">
+        Loading inspections...
+      </div>
+      <div id="emptyState" class="empty" style="display:none">
+        No inspections found. Try adjusting your filters.
+      </div>
+      <div id="tableContainer" style="overflow-x:auto">
+        <table id="inspectionsTable">
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Location</th>
+              <th>Inspector</th>
+              <th>Environment</th>
+              <th>Product</th>
+              <th>Service</th>
+              <th>Overall</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="inspectionsBody">
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let allInspections = [];
+    let currentFilters = {};
+
+    async function loadInspections() {
+      const loadingState = document.getElementById('loadingState');
+      const emptyState = document.getElementById('emptyState');
+      const tableContainer = document.getElementById('tableContainer');
+      
+      loadingState.style.display = 'block';
+      tableContainer.style.display = 'none';
+      emptyState.style.display = 'none';
+
+      const location = document.getElementById('filterLocation').value;
+      const startDate = document.getElementById('filterStartDate').value;
+      const endDate = document.getElementById('filterEndDate').value;
+
+      const params = new URLSearchParams();
+      if (location) params.append('location', location);
+      if (startDate) params.append('startDate', startDate);
+      if (endDate) params.append('endDate', endDate);
+      params.append('limit', '1000');
+
+      try {
+        const response = await fetch(`/api/inspections?${params}`);
+        const data = await response.json();
+        
+        if (data.ok) {
+          allInspections = data.inspections;
+          renderInspections(allInspections);
+          updateStats(allInspections);
+          
+          loadingState.style.display = 'none';
+          if (allInspections.length === 0) {
+            emptyState.style.display = 'block';
+          } else {
+            tableContainer.style.display = 'block';
+          }
+        } else {
+          alert('Failed to load inspections: ' + data.error);
+          loadingState.style.display = 'none';
+        }
+      } catch (e) {
+        alert('Error loading inspections: ' + e.message);
+        loadingState.style.display = 'none';
+      }
+    }
+
+    function renderInspections(inspections) {
+      const tbody = document.getElementById('inspectionsBody');
+      tbody.innerHTML = inspections.map(insp => `
+        <tr>
+          <td>${formatDate(insp.inspectionDate)}</td>
+          <td>${insp.location}</td>
+          <td>${insp.inspector}</td>
+          <td>${getScoreBadge(insp.scoreEnvironment)}</td>
+          <td>${getScoreBadge(insp.scoreProduct)}</td>
+          <td>${getScoreBadge(insp.scoreService)}</td>
+          <td>${getScoreBadge(insp.scoreOverall)}</td>
+          <td><button class="btn btn-secondary" style="padding:6px 12px;font-size:12px" onclick="viewDetails(${insp.id})">View</button></td>
+        </tr>
+      `).join('');
+    }
+
+    function updateStats(inspections) {
+      document.getElementById('totalCount').textContent = inspections.length;
+      
+      if (inspections.length > 0) {
+        const avgScore = inspections.reduce((sum, insp) => sum + insp.scoreOverall, 0) / inspections.length;
+        document.getElementById('avgScore').textContent = Math.round(avgScore) + '%';
+      } else {
+        document.getElementById('avgScore').textContent = '0%';
+      }
+    }
+
+    function getScoreBadge(score) {
+      const rounded = Math.round(score);
+      let badgeClass = 'badge-red';
+      if (rounded >= 85) badgeClass = 'badge-green';
+      else if (rounded >= 70) badgeClass = 'badge-yellow';
+      return `<span class="badge ${badgeClass}">${rounded}%</span>`;
+    }
+
+    function formatDate(dateStr) {
+      const date = new Date(dateStr);
+      return date.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+    }
+
+    async function viewDetails(id) {
+      try {
+        const response = await fetch(`/api/inspections/${id}`);
+        const data = await response.json();
+        
+        if (data.ok) {
+          const insp = data.inspection;
+          const details = `
+Inspection Details
+==================
+Date: ${insp.inspectionDate}
+Location: ${insp.location}
+Inspector: ${insp.inspector}
+Email: ${insp.email}
+
+Scores:
+- Environment: ${insp.scoreEnvironment}%
+- Product: ${insp.scoreProduct}%
+- Service: ${insp.scoreService}%
+- Overall: ${insp.scoreOverall}%
+
+Answers: ${JSON.stringify(insp.answers, null, 2)}
+          `;
+          alert(details);
+        }
+      } catch (e) {
+        alert('Error loading inspection details: ' + e.message);
+      }
+    }
+
+    function resetFilters() {
+      document.getElementById('filterLocation').value = '';
+      document.getElementById('filterStartDate').value = '';
+      document.getElementById('filterEndDate').value = '';
+      loadInspections();
+    }
+
+    function exportCSV() {
+      if (allInspections.length === 0) {
+        alert('No inspections to export');
+        return;
+      }
+
+      const headers = ['Date', 'Location', 'Inspector', 'Email', 'Env Score', 'Product Score', 'Service Score', 'Overall Score'];
+      const rows = allInspections.map(insp => [
+        insp.inspectionDate,
+        insp.location,
+        insp.inspector,
+        insp.email,
+        insp.scoreEnvironment,
+        insp.scoreProduct,
+        insp.scoreService,
+        insp.scoreOverall
+      ]);
+
+      const csv = [headers, ...rows].map(row => row.map(cell => `"${cell}"`).join(',')).join('\\n');
+      const blob = new Blob([csv], { type: 'text/csv' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `BTB_Inspections_${new Date().toISOString().slice(0,10)}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    // Load unique locations for filter
+    async function loadLocations() {
+      try {
+        const response = await fetch('/api/inspections?limit=10000');
+        const data = await response.json();
+        
+        if (data.ok) {
+          const uniqueLocations = [...new Set(data.inspections.map(insp => insp.location))].sort();
+          const select = document.getElementById('filterLocation');
+          select.innerHTML = '<option value="">All Locations</option>' + 
+            uniqueLocations.map(loc => `<option value="${loc}">${loc}</option>`).join('');
+        }
+      } catch (e) {
+        console.error('Error loading locations:', e);
+      }
+    }
+
+    // Logout function
+    async function logout() {
+      try {
+        await fetch('/api/auth/logout', { method: 'POST' });
+        window.location.href = '/login';
+      } catch (e) {
+        console.error('Logout error:', e);
+        window.location.href = '/login';
+      }
+    }
+
+    // Initialize
+    document.addEventListener('DOMContentLoaded', () => {
+      loadLocations();
+      loadInspections();
+    });
+  </script>
+</body>
+</html>

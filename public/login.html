@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>BTB Dashboard Login</title>
+  <style>
+    :root{--brand:#c8102e;--ink:#1f2937;--muted:#6b7280;--bg:#f5f5f5;}
+    *{box-sizing:border-box;font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial}
+    body{margin:0;padding:0;background:linear-gradient(135deg,#667eea 0%,#764ba2 100%);min-height:100vh;display:flex;align-items:center;justify-content:center}
+    .login-container{background:#fff;border-radius:16px;padding:40px;max-width:400px;width:90%;box-shadow:0 20px 60px rgba(0,0,0,0.3)}
+    .logo-container{text-align:center;margin-bottom:30px}
+    .logo-container img{max-width:250px;height:auto}
+    h1{margin:0 0 10px 0;font-size:24px;color:var(--ink);text-align:center}
+    p{margin:0 0 25px 0;color:var(--muted);text-align:center;font-size:14px}
+    .form-group{margin-bottom:20px}
+    label{display:block;margin-bottom:8px;font-size:14px;font-weight:500;color:var(--ink)}
+    input[type=password]{width:100%;padding:12px 15px;border:2px solid #e5e7eb;border-radius:8px;font-size:16px;transition:all 0.2s}
+    input[type=password]:focus{outline:none;border-color:var(--brand)}
+    .btn{width:100%;padding:14px;border:none;border-radius:8px;background:var(--brand);color:#fff;font-size:16px;font-weight:600;cursor:pointer;transition:all 0.2s}
+    .btn:hover{opacity:0.9;transform:translateY(-1px)}
+    .btn:active{transform:translateY(0)}
+    .error{background:#fee2e2;color:#991b1b;padding:12px;border-radius:8px;margin-bottom:20px;font-size:14px;display:none}
+    .footer{text-align:center;margin-top:20px;font-size:12px;color:var(--muted)}
+  </style>
+</head>
+<body>
+  <div class="login-container">
+    <div class="logo-container">
+      <img src="/logo.png" alt="Between the Buns" />
+    </div>
+    <h1>Dashboard Login</h1>
+    <p>Enter your passcode to access the admin dashboard</p>
+    
+    <div id="errorMsg" class="error"></div>
+    
+    <form id="loginForm">
+      <div class="form-group">
+        <label for="passcode">Passcode</label>
+        <input type="password" id="passcode" placeholder="Enter your passcode" required autofocus />
+      </div>
+      <button type="submit" class="btn">Access Dashboard</button>
+    </form>
+    
+    <div class="footer">
+      Between the Buns Inspection System
+    </div>
+  </div>
+
+  <script>
+    const form = document.getElementById('loginForm');
+    const errorMsg = document.getElementById('errorMsg');
+    const passcodeInput = document.getElementById('passcode');
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      errorMsg.style.display = 'none';
+      
+      const passcode = passcodeInput.value;
+      
+      try {
+        const response = await fetch('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ passcode })
+        });
+        
+        const data = await response.json();
+        
+        if (data.ok) {
+          window.location.href = '/dashboard';
+        } else {
+          errorMsg.textContent = data.error || 'Invalid passcode. Please try again.';
+          errorMsg.style.display = 'block';
+          passcodeInput.value = '';
+          passcodeInput.focus();
+        }
+      } catch (e) {
+        errorMsg.textContent = 'Login failed. Please try again.';
+        errorMsg.style.display = 'block';
+      }
+    });
+  </script>
+</body>
+</html>
